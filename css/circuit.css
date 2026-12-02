@@ -1,0 +1,311 @@
+/**
+ * circuit.css
+ * IEEE/ANSI standard gate styling, 44x44px touch pin hit-targets,
+ * Cubic Bezier signal wires, electricity propagation animation,
+ * Custom IC packages, and 7-Segment LED visuals.
+ */
+
+/* =========================================================================
+   BEZIER WIRES & SIGNAL PROPAGATION EFFECTS
+   ========================================================================= */
+.wire-group {
+  cursor: pointer;
+}
+
+/* Wide invisible touch/click target along the Bezier curve */
+.wire-hit-path {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 20px;
+  stroke-linecap: round;
+}
+
+.wire-base-path {
+  fill: none;
+  stroke: var(--sig-low);
+  stroke-width: 3.4px;
+  stroke-linecap: round;
+  transition: stroke 0.14s ease, filter 0.14s ease;
+}
+
+.wire-pulse-path {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2.2px;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* Signal = 1 (HIGH): Neon green-cyan glow + animated current flow */
+.wire-group.sig-1 .wire-base-path {
+  stroke: var(--sig-high);
+  filter: drop-shadow(0 0 5px var(--sig-high-glow));
+}
+
+.wire-group.sig-1 .wire-pulse-path {
+  stroke: #d1fae5;
+  stroke-dasharray: 7 15;
+  animation: signal-flow 0.75s linear infinite;
+}
+
+/* Signal = 0 (LOW) */
+.wire-group.sig-0 .wire-base-path {
+  stroke: var(--sig-low-bright);
+}
+
+/* Signal = null (Floating / Unconnected) */
+.wire-group.sig-null .wire-base-path {
+  stroke: var(--sig-float);
+  stroke-dasharray: 5 5;
+  opacity: 0.78;
+}
+
+/* Cycle Error Violation (Combinational closed loop) */
+.wire-group.is-cycle-error .wire-base-path {
+  stroke: var(--sig-error) !important;
+  stroke-width: 4.2px;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 8px var(--sig-error-glow));
+  animation: cycle-pulse 0.9s ease-in-out infinite alternate;
+}
+
+/* Selected Wire */
+.wire-group.is-selected .wire-base-path {
+  stroke: var(--accent-gold) !important;
+  stroke-width: 4.5px;
+  filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.65));
+}
+
+.wire-group:hover .wire-base-path {
+  stroke-width: 4.4px;
+}
+
+/* Live Dragging / Tap-to-Wire Preview Curve */
+.wire-preview-path {
+  fill: none;
+  stroke: var(--accent-cyan);
+  stroke-width: 3.2px;
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.55));
+}
+
+@keyframes signal-flow {
+  from {
+    stroke-dashoffset: 22;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes cycle-pulse {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* =========================================================================
+   IEEE LOGIC GATES, I/O TERMINALS & CUSTOM IC CHIPS
+   ========================================================================= */
+.circuit-node {
+  cursor: grab;
+}
+
+.circuit-node:active {
+  cursor: grabbing;
+}
+
+.node-body-shape {
+  fill: var(--gate-fill);
+  stroke: var(--gate-stroke);
+  stroke-width: 2.2px;
+  stroke-linejoin: round;
+  transition: fill 0.14s ease, stroke 0.14s ease, filter 0.14s ease;
+}
+
+.circuit-node[data-type="NAND"] .node-body-shape {
+  stroke: var(--gate-stroke-nand);
+}
+
+.circuit-node[data-type="CLOCK"] .node-body-shape,
+.circuit-node[data-type="DFF"] .node-body-shape {
+  stroke: var(--accent-purple);
+}
+
+.circuit-node.is-selected .node-body-shape {
+  fill: var(--gate-fill-selected);
+  stroke: var(--gate-stroke-selected);
+  stroke-width: 2.8px;
+  filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.45));
+}
+
+.circuit-node.is-wave-active .node-body-shape {
+  filter: drop-shadow(0 0 10px var(--accent-cyan));
+}
+
+.circuit-node.is-cycle-node .node-body-shape {
+  stroke: var(--sig-error) !important;
+  filter: drop-shadow(0 0 9px var(--sig-error-glow));
+}
+
+.node-lead-line {
+  stroke: var(--pin-metal);
+  stroke-width: 2px;
+  stroke-linecap: round;
+}
+
+.node-label {
+  fill: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.node-sub-label {
+  fill: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+/* Interactive INPUT Toggle Button on Board */
+.input-toggle-pill {
+  cursor: pointer;
+  transition: fill 0.12s ease, stroke 0.12s ease;
+}
+
+.input-toggle-pill.val-1 {
+  fill: rgba(0, 245, 160, 0.22);
+  stroke: var(--sig-high);
+  filter: drop-shadow(0 0 6px var(--sig-high-glow));
+}
+
+.input-toggle-pill.val-0 {
+  fill: #0b161e;
+  stroke: var(--sig-low-bright);
+}
+
+.input-bit-text {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.input-bit-text.val-1 {
+  fill: var(--sig-high);
+}
+
+.input-bit-text.val-0 {
+  fill: var(--text-secondary);
+}
+
+/* OUTPUT LED Lamp Indicator */
+.output-lamp.val-1 {
+  fill: var(--sig-high);
+  stroke: #a7f3d0;
+  filter: drop-shadow(0 0 9px var(--sig-high));
+}
+
+.output-lamp.val-0 {
+  fill: #162632;
+  stroke: var(--sig-low-bright);
+}
+
+.output-lamp.val-null {
+  fill: rgba(245, 158, 11, 0.22);
+  stroke: var(--sig-float);
+  stroke-dasharray: 3 2;
+}
+
+/* =========================================================================
+   PINS & >= 44x44px TOUCH HIT TARGETS
+   ========================================================================= */
+.pin-group {
+  cursor: crosshair;
+}
+
+/* 44x44px minimum interactive touch zone (r = 22 => diameter = 44px) */
+.pin-hit-target {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+}
+
+.pin-visual {
+  fill: var(--pin-ring);
+  stroke: var(--pin-metal);
+  stroke-width: 2.2px;
+  transition: transform 0.12s ease, fill 0.12s ease, stroke 0.12s ease;
+  pointer-events: none;
+}
+
+.pin-group.sig-1 .pin-visual {
+  fill: var(--sig-high);
+  stroke: #ecfdf5;
+}
+
+.pin-group.sig-0 .pin-visual {
+  fill: #1b2e3c;
+  stroke: var(--sig-low-bright);
+}
+
+.pin-group.sig-null .pin-visual {
+  fill: #1e1b18;
+  stroke: var(--sig-float);
+}
+
+/* Highlight when hovering, dragging wire near pin, or selected in Tap-to-Wire mode */
+.pin-group:hover .pin-visual,
+.pin-group.is-wire-source .pin-visual,
+.pin-group.is-wire-candidate .pin-visual {
+  stroke: var(--accent-gold);
+  stroke-width: 3px;
+  filter: drop-shadow(0 0 6px var(--accent-gold));
+}
+
+.pin-halo {
+  fill: rgba(34, 211, 238, 0.18);
+  stroke: var(--accent-cyan);
+  stroke-width: 1.5px;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.pin-group.is-wire-source .pin-halo,
+.pin-group.is-wire-candidate .pin-halo {
+  opacity: 1;
+}
+
+/* =========================================================================
+   7-SEGMENT LED DISPLAY MODULE (BOARD & PREVIEW)
+   ========================================================================= */
+.seven-seg-bezel {
+  fill: #070d11;
+  stroke: #334e63;
+  stroke-width: 2.2px;
+}
+
+.seg-poly {
+  fill: #16222b;
+  transition: fill 0.1s ease, filter 0.1s ease;
+}
+
+.seg-poly.is-lit {
+  fill: #00f5a0;
+  filter: drop-shadow(0 0 6px rgba(0, 245, 160, 0.72));
+}

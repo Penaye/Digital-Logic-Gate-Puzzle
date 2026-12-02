@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#071015" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Digital Logic Gate Puzzle — Trò chơi giải đố thiết kế mạch điện tử số chuẩn IEEE, hỗ trợ ngoại tuyến trên máy tính và điện thoại." />
+  <title>Digital Logic Gate Puzzle — Thiết Kế Mạch Số</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon-192.svg" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.svg" />
+
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/circuit.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== TOP HEADER BAR ==================== -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-badge" id="btn-brand-home" title="Digital Logic Gate Puzzle">
+          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M4 7h5m-5 10h5M9 5h4a7 7 0 0 1 0 14H9V5z" />
+            <circle cx="18.5" cy="12" r="2" />
+            <path d="M20.5 12H23" />
+          </svg>
+          <span class="brand-title">Logic Gate Puzzle</span>
+        </div>
+
+        <button type="button" class="level-selector-btn" id="btn-open-levels" title="Chọn màn chơi (4 Giai đoạn)">
+          <span class="level-code-pill" id="hud-level-code">1-1</span>
+          <span class="level-title-text" id="hud-level-title">Cổng Đảo NOT</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="btn btn-accent" id="btn-mode-sandbox" title="Chế độ lắp mạch tự do Sandbox">
+          <span>Sandbox</span>
+        </button>
+        <button type="button" class="btn desktop-only" id="btn-open-level-creator" title="Tạo màn chơi tùy chỉnh từ bảng chân trị">
+          <span>+ Tạo Màn</span>
+        </button>
+        <button type="button" class="btn" id="btn-open-sync" title="Đồng bộ dữ liệu giữa Máy tính & Điện thoại (QR / URL / JSON)">
+          <span>⇄ Đồng Bộ</span>
+        </button>
+        <button type="button" class="btn mobile-only btn-primary" id="btn-mobile-run" title="Chạy kiểm thử mạch">
+          <span>▶ Chạy</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== WORKSPACE BODY ==================== -->
+    <main class="workspace-main">
+      <!-- LEFT (Desktop) / BOTTOM HORIZONTAL BAR (Mobile): COMPONENT PALETTE -->
+      <aside class="palette-panel" aria-label="Thanh công cụ cổng logic">
+        <div class="panel-header">
+          <h2 class="panel-title">Linh Kiện Mạch Số</h2>
+          <button type="button" class="btn btn-icon-only is-hidden" id="btn-package-ic-open" title="Đóng gói mạch hiện tại thành Custom IC">
+            <span>+IC</span>
+          </button>
+        </div>
+        <div class="palette-scroll" id="palette-scroll-container">
+          <!-- Populated dynamically by HUDController -->
+        </div>
+      </aside>
+
+      <!-- CENTER: INTERACTIVE SVG PCB CANVAS -->
+      <section class="canvas-stage" id="canvas-stage" aria-label="Bàn lắp mạch điện tử số">
+        <svg class="circuit-svg" id="circuit-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+
+        <!-- Floating Status Banners (Kahn Cycle Alert / Tap-to-Wire Guide) -->
+        <div class="canvas-banner-stack">
+          <div class="status-banner status-banner-cycle is-hidden" id="banner-cycle-warning" role="alert">
+            <span>⚠</span>
+            <span id="banner-cycle-text">Phát hiện vòng lặp kín! Mạch tổ hợp không cho phép nối hồi tiếp.</span>
+          </div>
+          <div class="status-banner status-banner-wire is-hidden" id="banner-wire-mode">
+            <span>⚡</span>
+            <span id="banner-wire-text">Chạm chân đích để nối dây...</span>
+          </div>
+        </div>
+
+        <!-- Gate Usage vs Par Pill -->
+        <div class="gate-counter-pill" id="hud-gate-counter">
+          Cổng gốc: <strong>0</strong> / Par 1
+        </div>
+
+        <!-- Thumb-friendly Left Dock: Undo / Redo / Delete / Clear -->
+        <div class="canvas-quick-dock" role="toolbar" aria-label="Thao tác chỉnh sửa nhanh">
+          <button type="button" class="btn btn-icon-only" id="btn-undo" title="Hoàn tác (Ctrl+Z)" disabled>↶</button>
+          <button type="button" class="btn btn-icon-only" id="btn-redo" title="Làm lại (Ctrl+Y)" disabled>↷</button>
+          <button type="button" class="btn btn-danger btn-icon-only" id="btn-delete-selected" title="Xóa cổng hoặc dây đang chọn (Delete / Backspace)" disabled>🗑</button>
+          <button type="button" class="btn btn-icon-only" id="btn-clear-board" title="Xóa sạch mạch làm lại từ đầu">↺</button>
+        </div>
+
+        <!-- Right Dock: Zoom Out / Readout / Zoom In / Fit Screen -->
+        <div class="canvas-zoom-dock" role="toolbar" aria-label="Điều khiển thu phóng">
+          <button type="button" class="btn btn-icon-only" id="btn-zoom-out" title="Thu nhỏ (-)">−</button>
+          <span class="zoom-readout" id="hud-zoom-readout">100%</span>
+          <button type="button" class="btn btn-icon-only" id="btn-zoom-in" title="Phóng to (+)">+</button>
+          <button type="button" class="btn btn-icon-only" id="btn-zoom-fit" title="Căn vừa màn hình">⛶</button>
+        </div>
+      </section>
+
+      <!-- RIGHT (Desktop) / SLIDE-UP DRAWER (Mobile): OBJECTIVE & TRUTH TABLE -->
+      <aside class="inspector-drawer" id="inspector-drawer" aria-label="Bảng chân trị và kiểm thử">
+        <div class="drawer-grab-handle" id="drawer-grab-handle">
+          <span class="drawer-pill-bar"></span>
+          <span class="drawer-summary-text" id="drawer-summary-text">Bảng chân trị</span>
+          <span class="drawer-toggle-label" id="drawer-toggle-label">Mở bảng ▲</span>
+        </div>
+
+        <div class="inspector-body">
+          <div class="objective-card">
+            <div class="objective-header">
+              <span class="stage-tag" id="hud-stage-tag">Giai đoạn 1</span>
+              <span class="par-badge" id="hud-par-badge">Par ≤ 1</span>
+            </div>
+            <p class="objective-text" id="hud-objective-text"></p>
+            <div class="hint-box" id="hud-hint-box"></div>
+          </div>
+
+          <!-- Clock Controls for Stage 4 Sequential & Sandbox -->
+          <div class="clock-control-bar is-hidden" id="clock-control-bar">
+            <span style="font-size:0.78rem;font-weight:700;color:#d8b4fe;">⏱ Xung nhịp Clock:</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn" id="btn-clock-tick" title="Phát 1 nửa chu kỳ xung Clock">Xung 1 bước</button>
+              <button type="button" class="btn btn-accent" id="btn-clock-auto" title="Bật/Tắt tự động phát xung Clock">Chạy Clock</button>
+            </div>
+          </div>
+
+          <!-- Evaluation Action Buttons -->
+          <div class="eval-controls-grid">
+            <button type="button" class="btn btn-primary" id="btn-run-instant" title="Kiểm thử tức thì toàn bộ 2^N tổ hợp (Enter)">
+              ▶ Kiểm Thử Ngay
+            </button>
+            <button type="button" class="btn btn-accent" id="btn-run-step" title="Chạy từng bước có hiệu ứng dòng điện lan truyền">
+              ⏭ Chạy Từng Bước
+            </button>
+            <button type="button" class="btn btn-warn btn-full" id="btn-load-sample" title="Lắp mạch mẫu chuẩn để học tập hoặc kiểm tra">
+              💡 Lắp Mạch Mẫu Học Tập
+            </button>
+            <button type="button" class="btn mobile-only btn-full" id="btn-mobile-level-creator">
+              + Tự Tạo Màn Chơi Từ Bảng Chân Trị
+            </button>
+          </div>
+
+          <div class="eval-feedback is-hidden" id="eval-feedback-box" role="status"></div>
+
+          <!-- Truth Table -->
+          <div id="truth-table-section">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span class="panel-title">Bảng Chân Trị (Nhấn hàng để thử)</span>
+            </div>
+            <div class="truth-table-wrap">
+              <table class="truth-table">
+                <thead id="truth-table-head"></thead>
+                <tbody id="truth-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- ==================== MODAL: LEVEL SELECTOR ==================== -->
+    <div class="modal-backdrop is-hidden" id="modal-levels" role="dialog" aria-modal="true" aria-labelledby="levels-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 class="modal-title" id="levels-modal-title">Lộ Trình Màn Chơi (4 Giai Đoạn)</h3>
+          <button type="button" class="btn btn-icon-only" data-close-modal="modal-levels">✕</button>
+        </div>
+        <div class="modal-body" id="levels-modal-body"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-accent" id="btn-modal-go-sandbox">Mở Phòng Thí Nghiệm Sandbox</button>
+          <button type="button" class="btn" id="btn-modal-go-creator">+ Tạo Màn Chơi Tùy Chỉnh</button>
+          <button type="button" class="btn" data-close-modal="modal-levels">Đóng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: VICTORY & CUSTOM IC PACKAGING ==================== -->
+    <div class="modal-backdrop is-hidden" id="modal-victory" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 class="modal-title" id="victory-title">Chiến Thắng!</h3>
+          <button type="button" class="btn btn-icon-only" data-close-modal="modal-victory">✕</button>
+        </div>
+        <div class="modal-body">
+          <p id="victory-summary" style="margin:0;font-size:0.95rem;"></p>
+          <div id="victory-stats"></div>
+
+          <div class="objective-card" style="display:flex;flex-direction:column;gap:10px;">
+            <div style="font-weight:700;font-size:0.88rem;color:var(--accent-cyan);">
+              📦 Đóng Gói Thành Vi Mạch Custom IC Tái Sử Dụng
+            </div>
+            <p style="margin:0;font-size:0.8rem;color:var(--text-secondary);">
+              Lưu mạch bạn vừa thiết kế thành một khối chip riêng trên thanh công cụ để lắp ghép nhanh ở các màn phức tạp hơn!
+            </p>
+            <div class="form-field">
+              <label class="form-label" for="ic-package-name">Tên nhãn trên thân Chip (tối đa 16 ký tự):</label>
+              <input type="text" id="ic-package-name" class="form-input" maxlength="16" placeholder="VD: HALF_ADD, MUX2..." />
+            </div>
+            <div class="form-field">
+              <span class="form-label">Màu nhận diện Chip:</span>
+              <div id="ic-color-row" style="display:flex;gap:8px;align-items:center;"></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-accent" id="btn-save-victory-ic">💾 Lưu Thành Custom IC</button>
+              <span id="ic-saved-notice" class="badge-done is-hidden" style="font-size:0.82rem;"></span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close-modal="modal-victory">Ở lại tối ưu thêm</button>
+          <button type="button" class="btn btn-primary" id="btn-next-level">Màn Tiếp Theo ➔</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: SANDBOX PACKAGE IC ==================== -->
+    <div class="modal-backdrop is-hidden" id="modal-sandbox-ic" role="dialog" aria-modal="true">
+      <div class="modal-card" style="max-width:460px;">
+        <div class="modal-header">
+          <h3 class="modal-title">Đóng Gói Mạch Sandbox Thành Custom IC</h3>
+          <button type="button" class="btn btn-icon-only" data-close-modal="modal-sandbox-ic">✕</button>
+        </div>
+        <div class="modal-body">
+          <p style="margin:0;font-size:0.84rem;color:var(--text-secondary);">
+            Đảm bảo trên bàn mạch có ít nhất 1 chân INPUT và 1 chân OUTPUT. Thứ tự chân trên chip sẽ sắp xếp từ trên xuống dưới theo tọa độ Y.
+          </p>
+          <div class="form-field">
+            <label class="form-label" for="sandbox-ic-name">Tên Chip Custom IC:</label>
+            <input type="text" id="sandbox-ic-name" class="form-input" maxlength="16" value="MY_CHIP" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close-modal="modal-sandbox-ic">Hủy</button>
+          <button type="button" class="btn btn-primary" id="btn-confirm-sandbox-ic">Đóng Gói Ngay</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: CUSTOM LEVEL CREATOR ==================== -->
+    <div class="modal-backdrop is-hidden" id="modal-editor" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 class="modal-title">Tạo & Chia Sẻ Màn Chơi Tùy Chỉnh</h3>
+          <button type="button" class="btn btn-icon-only" data-close-modal="modal-editor">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-field">
+            <label class="form-label" for="custom-lv-title">Tên màn chơi:</label>
+            <input type="text" id="custom-lv-title" class="form-input" value="Mạch Đa Biến Tùy Chỉnh" maxlength="50" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:10px;">
+            <div class="form-field">
+              <label class="form-label" for="custom-lv-inputs">Các chân INPUT (cách bởi dấu phẩy):</label>
+              <input type="text" id="custom-lv-inputs" class="form-input" value="A, B, C" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="custom-lv-outputs">Các chân OUTPUT (cách bởi dấu phẩy):</label>
+              <input type="text" id="custom-lv-outputs" class="form-input" value="MAJ" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="custom-lv-par">Định mức Par:</label>
+              <input type="number" id="custom-lv-par" class="form-input" value="5" min="1" max="99" />
+            </div>
+          </div>
+          <div class="form-field">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <label class="form-label" for="custom-lv-table">Bảng chân trị (mỗi dòng dạng: bit_vào -> bit_ra):</label>
+              <button type="button" class="btn" id="btn-generate-empty-tt" style="min-height:28px;padding:3px 8px;font-size:0.74rem;">
+                Tự sinh 2^N dòng mẫu
+              </button>
+            </div>
+            <textarea id="custom-lv-table" class="form-textarea" rows="8">0 0 0 -> 0
+0 0 1 -> 0
+0 1 0 -> 0
+0 1 1 -> 1
+1 0 0 -> 0
+1 0 1 -> 1
+1 1 0 -> 1
+1 1 1 -> 1</textarea>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="custom-lv-share-url">Đường dẫn chia sẻ URL Hash (sao chép gửi bạn bè):</label>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="custom-lv-share-url" class="form-input" style="flex:1;" readonly placeholder="Nhấn 'Tạo Link Chia Sẻ' để xuất URL..." />
+              <button type="button" class="btn btn-accent" id="btn-copy-custom-lv-url">Sao chép</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" id="btn-build-custom-url">🔗 Tạo Link Chia Sẻ</button>
+          <button type="button" class="btn btn-primary" id="btn-play-custom-level">▶ Chơi Ngay Màn Này</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: CROSS-DEVICE SYNC (QR / URL / JSON) ==================== -->
+    <div class="modal-backdrop is-hidden" id="modal-sync" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 class="modal-title">Đồng Bộ Thiết Bị (Không Cần Máy Chủ)</h3>
+          <button type="button" class="btn btn-icon-only" data-close-modal="modal-sync">✕</button>
+        </div>
+        <div class="modal-body">
+          <p style="margin:0;font-size:0.84rem;color:var(--text-secondary);">
+            Dùng điện thoại quét mã QR bên dưới hoặc mở đường dẫn đồng bộ để mang toàn bộ tiến độ màn chơi, Custom IC và mạch đang lắp sang thiết bị khác.
+          </p>
+
+          <div class="qr-showcase" id="sync-qr-showcase">
+            <canvas id="sync-qr-canvas" class="qr-canvas" width="220" height="220"></canvas>
+            <span id="sync-qr-caption" style="font-size:0.74rem;font-weight:600;color:#334155;">Quét bằng Camera điện thoại</span>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="sync-url-output">Đường dẫn đồng bộ nén (#sync=...):</label>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="sync-url-output" class="form-input" style="flex:1;" readonly />
+              <button type="button" class="btn btn-accent" id="btn-copy-sync-url">Sao chép Link</button>
+            </div>
+          </div>
+
+          <div class="objective-card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+              <div style="font-weight:700;font-size:0.85rem;">Sao lưu / Phục hồi qua file JSON</div>
+              <div style="font-size:0.76rem;color:var(--text-secondary);">Dự phòng toàn bộ dữ liệu khi ngoại tuyến hoặc dung lượng lớn.</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn" id="btn-export-json">⬇ Xuất JSON</button>
+              <label class="btn btn-accent" style="cursor:pointer;">
+                ⬆ Nhập JSON
+                <input type="file" id="input-import-json" accept=".json,application/json" style="display:none;" />
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close-modal="modal-sync">Đóng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: INCOMING SYNC MERGE OR OVERWRITE ==================== -->
+    <div class="modal-backdrop is-hidden" id="modal-sync-prompt" role="dialog" aria-modal="true">
+      <div class="modal-card" style="max-width:480px;">
+        <div class="modal-header">
+          <h3 class="modal-title">Phát Hiện Dữ Liệu Đồng Bộ Mới</h3>
+          <button type="button" class="btn btn-icon-only" data-close-modal="modal-sync-prompt">✕</button>
+        </div>
+        <div class="modal-body">
+          <p id="sync-incoming-summary" style="margin:0;font-size:0.9rem;"></p>
+          <p style="margin:0;font-size:0.82rem;color:var(--text-secondary);">
+            Bạn muốn <strong>Gộp dữ liệu (Merge)</strong> để giữ lại tiến độ tốt nhất và mọi Custom IC từ cả hai thiết bị, hay <strong>Ghi đè (Overwrite)</strong> toàn bộ bằng dữ liệu mới?
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close-modal="modal-sync-prompt">Bỏ qua</button>
+          <button type="button" class="btn btn-warn" id="btn-sync-overwrite">Ghi Đè Toàn Bộ</button>
+          <button type="button" class="btn btn-primary" id="btn-sync-merge">Gộp Dữ Liệu (Khuyên dùng)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toast-container" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
